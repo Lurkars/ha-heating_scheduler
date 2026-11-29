@@ -17,6 +17,12 @@ they can be changed live from any dashboard:
   changes (a different schedule/fallback takes over), so a manual change made
   while a schedule is active is left alone until the next transition.
 
+A third switch, "Manueller Modus" (manual_mode), pauses applying entirely:
+schedules are still evaluated (the card keeps showing their live state), but
+no thermostat is touched - not even by the off-fallback. When it's turned off
+again, the currently active targets are applied right away, regardless of the
+enforcement setting.
+
 Conditions use the exact same format and evaluation as automation conditions
 (state, numeric_state, template, time, sun, and/or/not, ...), via Home
 Assistant's own condition helpers.
@@ -41,7 +47,7 @@ from datetime import datetime, time as dt_time
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import condition, config_validation as cv
@@ -56,6 +62,7 @@ from .const import (
     ENFORCEMENT_ENTITY_ID,
     ENFORCEMENT_FORCE,
     ENFORCEMENT_RESPECT_MANUAL,
+    MANUAL_MODE_ENTITY_ID,
     NO_SCHEDULE_ACTION_ENTITY_ID,
     NO_SCHEDULE_OFF,
     SIGNAL_STATUS_UPDATED,
@@ -199,7 +206,7 @@ class SchedulerEngine:
 
         condition_entities = sorted(
             self._condition_entities
-            | {NO_SCHEDULE_ACTION_ENTITY_ID, ENFORCEMENT_ENTITY_ID}
+            | {NO_SCHEDULE_ACTION_ENTITY_ID, ENFORCEMENT_ENTITY_ID, MANUAL_MODE_ENTITY_ID}
         )
         self._unsub_state = async_track_state_change_event(
             self.hass, condition_entities, self._handle_condition_change
@@ -246,6 +253,12 @@ class SchedulerEngine:
         if status != self.status:
             self.status = status
             async_dispatcher_send(self.hass, SIGNAL_STATUS_UPDATED, status)
+
+        if self._manual_mode():
+            # Forget what was commanded, so leaving manual mode re-applies the
+            # active targets even with "respect manual changes".
+            self._last_commanded.clear()
+            return
 
         for entity_id, target in targets:
             if target is not None:
@@ -319,6 +332,10 @@ class SchedulerEngine:
                 state.state,
             )
             return None
+
+    def _manual_mode(self) -> bool:
+        state = self.hass.states.get(MANUAL_MODE_ENTITY_ID)
+        return state is not None and state.state == STATE_ON
 
     def _enforcement(self) -> str:
         state = self.hass.states.get(ENFORCEMENT_ENTITY_ID)

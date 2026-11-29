@@ -14,6 +14,7 @@ Custom Home Assistant integration + dashboard card for managing heating schedule
 - Clear management GUI as a dashboard card: create, edit, duplicate (as a template), delete, enable/disable, reorder via arrows
 - Schedule order = priority: if two active schedules overlap for the same thermostat, the one **lower in the list** automatically wins ("gets overwritten")
 - Two behaviour switches as dedicated `select` entities (see below), changeable live at any time
+- **Manual mode** (`switch.heating_scheduler_manual`) to pause all schedules and control the thermostats by hand, toggleable right from the card
 - Fully localized UI: English and German, following Home Assistant's own language setting
 
 ## Installation
@@ -62,7 +63,7 @@ Use **Duplicate** in a schedule's menu (⋮) to open a pre-filled copy in the ed
 
 ## How evaluation works
 
-- Re-evaluated every minute, and immediately whenever an entity referenced by a condition, a temperature entity or one of the two behaviour switches changes. Template conditions don't expose their entities, so they are only re-checked by the minute tick (up to ~1 min delay).
+- Re-evaluated every minute, and immediately whenever an entity referenced by a condition, a temperature entity or one of the behaviour switches (including manual mode) changes. Template conditions don't expose their entities, so they are only re-checked by the minute tick (up to ~1 min delay).
 - A schedule with invalid conditions (e.g. referencing a removed integration) never applies; a warning is logged.
 - For each thermostat, the list of schedules is walked from bottom to top; the **first** schedule found that way (i.e. the one lowest in the list) that currently matches time/weekday, is enabled, has its conditions met and none of its disable conditions on, wins and gets applied.
 - If **no** schedule currently matches (e.g. a gap between two schedules, unmet conditions, or an active disable condition), `select.heating_scheduler_no_schedule_action` ("Heating Scheduler: Without an active schedule") takes over:
@@ -72,7 +73,9 @@ Use **Duplicate** in a schedule's menu (⋮) to open a pre-filled copy in the ed
   - **Force schedule** (default) - the target state is re-applied on every evaluation; a manual change gets overwritten again within a minute at most.
   - **Respect manual changes** - the target state is only applied once on a transition (a new schedule takes over, a new time window starts, the fallback kicks in or stops, or the value of a temperature entity changes); after that you can manually override the thermostat without the schedule immediately fighting back, until the next transition.
 
-Both switches appear automatically as entities after setup (device "Heating Scheduler" under Settings → Devices & Services) and can be added to any dashboard as a normal dropdown card.
+- While `switch.heating_scheduler_manual` ("Heating Scheduler: Manual mode") is **on**, nothing is applied at all - neither schedules nor the off-fallback - so every thermostat can be controlled by hand without being overwritten. Schedules are still evaluated, so the card keeps showing their live state (with a banner noting manual mode is active). Turning it **off** immediately applies whatever schedule (or fallback) is currently active, independent of the enforcement setting. It can be toggled via the "Manual" button in the card's header, from any dashboard, or by automations (e.g. on during summer or holidays).
+
+All three appear automatically as entities after setup (device "Heating Scheduler" under Settings → Devices & Services) and can be added to any dashboard as a normal dropdown card.
 
 ## Data & storage
 

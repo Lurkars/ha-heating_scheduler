@@ -12,6 +12,9 @@
 // Same icon set Home Assistant itself uses for these hvac modes.
 const MODE_ICONS = { auto: "mdi:thermostat-auto", heat: "mdi:fire", off: "mdi:power" };
 
+// While on, the backend evaluates schedules but applies none of them.
+const MANUAL_MODE_ENTITY = "switch.heating_scheduler_manual";
+
 // Entities that can provide a schedule's target temperature as a variable.
 const TEMPERATURE_ENTITY_FILTER = [
   { domain: "input_number" },
@@ -25,6 +28,9 @@ const STRINGS = {
     cardDescription: "Verwalte mehrere Heizungs-Zeitpläne mit Thermostaten, Wochentagen, Modus/Temperatur und Bedingungen.",
     title: "Heizungsplaner",
     addSchedule: "+ Neuer Zeitplan",
+    manualMode: "Manuell",
+    manualModeTitle: "Manueller Modus: Pläne pausieren, Thermostate nur von Hand steuern",
+    manualModeBanner: "Manueller Modus aktiv – es werden keine Pläne angewendet. Beim Ausschalten greift der aktuelle Plan sofort wieder.",
     empty: "Noch keine Zeitpläne angelegt.",
     moveUp: "Nach oben",
     moveDown: "Nach unten",
@@ -69,6 +75,9 @@ const STRINGS = {
     cardDescription: "Manage multiple heating schedules with thermostats, weekdays, mode/temperature and conditions.",
     title: "Heating Scheduler",
     addSchedule: "+ New schedule",
+    manualMode: "Manual",
+    manualModeTitle: "Manual mode: pause schedules, control thermostats by hand only",
+    manualModeBanner: "Manual mode active – no schedules are applied. When turned off, the current schedule takes effect again right away.",
     empty: "No schedules yet.",
     moveUp: "Move up",
     moveDown: "Move down",
@@ -242,6 +251,7 @@ class HeatingSchedulerCard extends HTMLElement {
 
   _relevantStateChanged(oldHass, newHass) {
     if (!oldHass) return false;
+    if (oldHass.states[MANUAL_MODE_ENTITY] !== newHass.states[MANUAL_MODE_ENTITY]) return true;
     const climateEntities = new Set();
     for (const schedule of this._schedules) {
       for (const id of schedule.entities || []) climateEntities.add(id);
@@ -437,7 +447,11 @@ class HeatingSchedulerCard extends HTMLElement {
     const id = actionEl.dataset.id;
     const t = this._t;
 
-    if (action === "add") {
+    if (action === "toggle-manual") {
+      this._hass.callService("switch", this._isManualMode() ? "turn_off" : "turn_on", {
+        entity_id: MANUAL_MODE_ENTITY,
+      });
+    } else if (action === "add") {
       this._openEditor(null);
     } else if (action === "edit") {
       this._openEditor(this._schedules.find((s) => s.id === id));
@@ -551,18 +565,33 @@ class HeatingSchedulerCard extends HTMLElement {
     this._saveSchedule(schedule);
   }
 
+  _isManualMode() {
+    const state = this._hass.states[MANUAL_MODE_ENTITY];
+    return !!state && state.state === "on";
+  }
+
   _render() {
     if (!this._hass) return;
     const t = this._t;
+    const manualAvailable = !!this._hass.states[MANUAL_MODE_ENTITY];
+    const manual = this._isManualMode();
     const root = this.shadowRoot;
     root.innerHTML = `
       <style>${this._styles()}</style>
       <ha-card>
         <div class="header">
           <div class="title">${t.title}</div>
-          <button class="btn btn-filled" data-action="add">${t.addSchedule}</button>
+          <div class="header-actions">
+            ${manualAvailable ? `
+              <button class="btn manual-toggle ${manual ? "active" : ""}" data-action="toggle-manual" title="${t.manualModeTitle}" aria-pressed="${manual}">
+                <ha-icon icon="${manual ? "mdi:hand-back-right" : "mdi:hand-back-right-off"}"></ha-icon>
+                <span>${t.manualMode}</span>
+              </button>` : ""}
+            <button class="btn btn-filled" data-action="add">${t.addSchedule}</button>
+          </div>
         </div>
-        <div class="content">
+        ${manual ? `<div class="manual-banner"><ha-icon icon="mdi:hand-back-right"></ha-icon><span>${t.manualModeBanner}</span></div>` : ""}
+        <div class="content ${manual ? "manual" : ""}">
           ${this._schedules.length === 0 ? `<div class="empty">${t.empty}</div>` : this._renderList()}
         </div>
       </ha-card>
@@ -949,6 +978,30 @@ class HeatingSchedulerCard extends HTMLElement {
         padding: 16px 16px 0 16px;
       }
       .title { font-size: 1.2em; font-weight: 500; color: var(--primary-text-color); }
+      .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+      .btn.manual-toggle {
+        display: inline-flex; align-items: center; gap: 4px;
+        background: none;
+        border: 1px solid var(--divider-color);
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 18px;
+      }
+      .btn.manual-toggle.active {
+        background: var(--warning-color, #ffa600);
+        border-color: var(--warning-color, #ffa600);
+        color: var(--text-primary-color, #fff);
+      }
+      .manual-banner {
+        display: flex; align-items: center; gap: 8px;
+        margin: 12px 16px 0;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: rgba(255, 166, 0, 0.15);
+        color: var(--primary-text-color);
+        --mdc-icon-size: 20px;
+      }
+      .manual-banner ha-icon { color: var(--warning-color, #ffa600); flex: none; }
+      .content.manual .schedule-list { opacity: 0.6; }
       .content { padding: 8px 16px 16px; }
       .empty { color: var(--secondary-text-color); padding: 8px 0; }
 

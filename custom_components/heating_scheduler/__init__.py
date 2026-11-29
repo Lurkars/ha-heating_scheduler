@@ -10,7 +10,7 @@ from .frontend import async_register_frontend
 from .store import ScheduleStore
 from .websocket_api import async_register as async_register_websocket_api
 
-PLATFORMS: list[str] = ["select"]
+PLATFORMS: list[str] = ["select", "switch"]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

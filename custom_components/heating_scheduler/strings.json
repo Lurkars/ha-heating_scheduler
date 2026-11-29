@@ -26,6 +26,11 @@
           "respect_manual": "Respect manual changes"
         }
       }
+    },
+    "switch": {
+      "manual_mode": {
+        "name": "Manual mode"
+      }
     }
   }
 }

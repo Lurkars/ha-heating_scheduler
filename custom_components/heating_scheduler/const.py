@@ -18,7 +18,7 @@ SIGNAL_STATUS_UPDATED = f"{DOMAIN}_status_updated"
 # changes so a hard browser refresh reliably picks up the new file during
 # development, rather than an old cached copy.
 CARD_PATH = "/heating_scheduler_files/heating-scheduler-card.js"
-CARD_VERSION = "15"
+CARD_VERSION = "16"
 CARD_URL = f"{CARD_PATH}?v={CARD_VERSION}"
 
 # Options for the "no schedule active" behaviour select entity. These are
@@ -35,3 +35,6 @@ ENFORCEMENT_FORCE = "force"
 ENFORCEMENT_RESPECT_MANUAL = "respect_manual"
 ENFORCEMENT_OPTIONS = [ENFORCEMENT_FORCE, ENFORCEMENT_RESPECT_MANUAL]
 ENFORCEMENT_ENTITY_ID = "select.heating_scheduler_enforcement"
+
+# Manual mode switch: while on, no schedule or fallback is applied at all.
+MANUAL_MODE_ENTITY_ID = "switch.heating_scheduler_manual"
